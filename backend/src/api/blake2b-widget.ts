@@ -10,7 +10,7 @@ import difficultyAdjustment from './difficulty-adjustment';
  * calculan en el servidor para que la app no las duplique (un 2^34 en una de las dos
  * copias ya nos costó semanas de cifras equivocadas).
  *
- * Todas las fuentes son públicas y sin claves: Neoxa, MiningRigRentals, Kraken y el
+ * Todas las fuentes son públicas y sin claves: NonKYC (Neoxa de reserva), MiningRigRentals, Kraken y el
  * propio nodo. No hay nada que esconder en el código abierto de la app.
  *
  * PROTECCIONES para que muchas instalaciones no afecten al servidor:
@@ -19,7 +19,7 @@ import difficultyAdjustment from './difficulty-adjustment';
  *  - Single-flight: si llegan cien peticiones mientras se refresca, esperan todas a la
  *    misma consulta en vez de lanzar cien.
  *  - Datos caducados antes que error: si una fuente externa falla se sirve lo último
- *    bueno (marcado `stale`), hasta 6 h. Así un fallo de Neoxa no hace que todos los
+ *    bueno (marcado `stale`), hasta 6 h. Así un fallo de NonKYC no hace que todos los
  *    widgets reintenten a la vez.
  *  - `pollMinutes`: el servidor le dice a la app cada cuánto puede volver a preguntar.
  *    Si algún día hay demasiada carga se sube con WIDGET_POLL_MINUTES y todas las apps
@@ -217,6 +217,31 @@ class Blake2bWidget {
     }
   }
 
+  /**
+   * XBT ticker in Neoxa's shape ({ ticker: { lastPrice, changePercent, high24h, low24h } }):
+   * NonKYC's BTCB2_<nonkyc> first, Neoxa's BTCB2_<neoxa> only if NonKYC does not answer.
+   * NonKYC refuses Tor exits, so this is fetched directly from the server.
+   */
+  private async $xbtTicker(nonkyc: string, neoxa: string): Promise<any> {
+    const num = (v: any): number | null => {
+      const n = typeof v === 'string' ? parseFloat(v) : v;
+      return typeof n === 'number' && isFinite(n) ? n : null;
+    };
+    try {
+      const t = await this.$json(`https://api.nonkyc.io/api/v2/ticker/BTCB2_${nonkyc}`);
+      const last = num(t?.last_price);
+      if (last !== null && last > 0) {
+        return { source: 'nonkyc', ticker: {
+          lastPrice: last, changePercent: num(t.change_percent), high24h: num(t.high), low24h: num(t.low),
+        } };
+      }
+    } catch (e) {
+      // fall back to Neoxa
+    }
+    const n = await this.$json(`https://neoxa.exchange/api/exchange/ticker/BTCB2_${neoxa}`);
+    return { source: 'neoxa', ticker: n?.ticker };
+  }
+
   private async $refresh(): Promise<WidgetData> {
     const prev = this.cache;
     const settle = async <T>(p: Promise<T>): Promise<T | null> => {
@@ -227,10 +252,10 @@ class Blake2bWidget {
       settle(bitcoinClient.getBlockchainInfo() as Promise<any>),
       settle(bitcoinClient.getNetworkHashPs(1008) as Promise<number>),
       settle(bitcoinClient.getNetworkHashPs(144) as Promise<number>),
-      settle(this.$json('https://neoxa.exchange/api/exchange/ticker/BTCB2_USDC')),
+      settle(this.$xbtTicker('USDT', 'USDC')),
       settle(this.$json('https://www.miningrigrentals.com/api/v2/rig?type=blake2b&orderby=price&order=asc&count=1')),
       settle(this.$json('https://api.kraken.com/0/public/Ticker?pair=XBTUSD')),
-      settle(this.$json('https://neoxa.exchange/api/exchange/ticker/BTCB2_BTC')),
+      settle(this.$xbtTicker('BTC', 'BTC')),
       settle(this.$json('https://api.kraken.com/0/public/Ticker?pair=EURUSD')),
     ]);
 
@@ -296,9 +321,9 @@ class Blake2bWidget {
     const usdNow = pick(num(t?.lastPrice), prev?.xbtUsd);
     const eurUsdRate = eurusd?.result ? parseFloat(eurusd.result[Object.keys(eurusd.result)[0]]?.c?.[0]) : NaN;
     const xbtEur = usdNow !== null && !isNaN(eurUsdRate) && eurUsdRate > 0 ? usdNow / eurUsdRate : pick(null, prev?.xbtEur);
-    // Poolsats per XBT from the two USD prices (Neoxa XBT/USD over Kraken's spamcoin/USD), as
-    // xbt.live does. Neoxa's own BTCB2_BTC pair trades rarely and lags: taking its last price
-    // made the spamcoin come out at $85 600 when it was at $83 960.
+    // Poolsats per XBT from the two USD prices (XBT/USD over Kraken's spamcoin/USD), as
+    // xbt.live does. The exchange's own BTCB2_BTC pair is only the fallback: Neoxa's traded
+    // rarely and lagged, and made the spamcoin come out at $85 600 when it was at $83 960.
     const spamPx = num(spamTicker?.ticker?.lastPrice);
     const crossPoolsats = usdNow !== null && !isNaN(spamUsd) && spamUsd > 0 ? Math.round(usdNow / spamUsd * 1e8) : null;
     const xbtPoolsats = pick(crossPoolsats ?? (spamPx !== null ? Math.round(spamPx * 1e8) : null), prev?.xbtPoolsats);

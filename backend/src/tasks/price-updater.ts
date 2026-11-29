@@ -5,7 +5,7 @@ import logger from '../logger';
 import PricesRepository, { ApiPrice, MAX_PRICES } from '../repositories/PricesRepository';
 import KrakenApi from './price-feeds/kraken-api';
 import FreeCurrencyApi from './price-feeds/free-currency-api';
-import NeoxaApi from './price-feeds/neoxa-api';
+import NonkycApi from './price-feeds/nonkyc-api';
 
 export interface PriceFeed {
   name: string;
@@ -51,7 +51,7 @@ class PriceUpdater {
   private lastHistoricalRun = 0;
   private running = false;
   private feeds: PriceFeed[] = [];
-  private currencies: string[] = ['USD']; // fork BLAKE2b: solo BTCB2/USDC via neoxa
+  private currencies: string[] = ['USD']; // fork BLAKE2b: solo BTCB2/USDT via NonKYC (Neoxa de reserva)
   private latestPrices: ApiPrice;
   private latestGoodPrices: ApiPrice;
   private currencyConversionFeed: ConversionFeed | undefined;
@@ -64,8 +64,9 @@ class PriceUpdater {
     this.latestPrices = this.getEmptyPricesObj();
     this.latestGoodPrices = this.getEmptyPricesObj();
 
-    // Fork BLAKE2b: el precio es el de Bitcoin-Blake2b (BTCB2) en neoxa, no el BTC real.
-    this.feeds.push(new NeoxaApi());
+    // Fork BLAKE2b: el precio es el de Bitcoin-Blake2b (BTCB2) en NonKYC, no el BTC real.
+    // Neoxa queda solo de reserva dentro del propio feed (no se promedian).
+    this.feeds.push(new NonkycApi());
 
     this.currencyConversionFeed = new FreeCurrencyApi();
     this.setCyclePosition();
