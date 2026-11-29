@@ -21,7 +21,7 @@ const initData = makeStateKey('/api/v1/init-data');
   providedIn: 'root'
 })
 export class WebsocketService {
-  // Precio de 1 BTC (de esta cadena BLAKE2b) en USD según Neoxa, para que las
+  // Precio de 1 BTC (de esta cadena BLAKE2b) en USD según NonKYC (Neoxa de reserva), para que las
   // conversiones a fiat (fees, importes) usen la tasa real del fork y no 0.
   private btcb2UsdPrice: number | null = null;
   private webSocketProtocol = (document.location.protocol === 'https:') ? 'wss:' : 'ws:';
@@ -356,18 +356,26 @@ export class WebsocketService {
     }, OFFLINE_PING_CHECK_AFTER_MS);
   }
 
+  // NonKYC BTCB2_USDT first; Neoxa's BTCB2_USDC only if NonKYC does not answer.
   private refreshBtcb2Price(): void {
-    this.http.get<any>('/neoxa-ticker').subscribe({
+    const neoxa = () => this.http.get<any>('/neoxa-ticker').subscribe({
       next: (res) => {
         const p = res && res.ticker ? parseFloat(res.ticker.lastPrice) : NaN;
         if (!isNaN(p) && p > 0) { this.btcb2UsdPrice = p; }
       },
       error: () => {},
     });
+    this.http.get<any>('/nonkyc-ticker').subscribe({
+      next: (res) => {
+        const p = res ? parseFloat(res.last_price) : NaN;
+        if (!isNaN(p) && p > 0) { this.btcb2UsdPrice = p; } else { neoxa(); }
+      },
+      error: () => neoxa(),
+    });
   }
 
   // Sustituye la tasa USD que manda el backend (0 en el fork) por el precio real de
-  // Neoxa, para que fees e importes en US$ salgan con la tasa correcta.
+  // NonKYC (o Neoxa), para que fees e importes en US$ salgan con la tasa correcta.
   private applyBtcb2Price(conversions: Record<string, number>): Record<string, number> {
     if (this.btcb2UsdPrice == null || !conversions) { return conversions; }
     return { ...conversions, USD: this.btcb2UsdPrice };

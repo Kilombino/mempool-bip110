@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { Env, StateService } from '@app/services/state.service';
 import { Observable, merge, of, Subscription, timer } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { LanguageService } from '@app/services/language.service';
 import { EnterpriseService } from '@app/services/enterprise.service';
 import { NavigationService } from '@app/services/navigation.service';
@@ -40,8 +40,10 @@ export class MasterPageComponent implements OnInit, OnDestroy {
   enterpriseInfo: any;
   enterpriseInfo$: Subscription;
 
-  // Precio de Bitcoin-Blake2b desde neoxa, mostrado en el header (par USDC y par BTC).
+  // Precio de Bitcoin-Blake2b desde NonKYC (Neoxa solo de reserva), en el header (par USDT y par BTC).
   btcb2Price: number | null = null;
+  btcb2PriceUrl = 'https://nonkyc.io/market/BTCB2_USDT';
+  btcb2BtcUrl = 'https://nonkyc.io/market/BTCB2_BTC';
   btcb2ChangePercent: number | null = null;
   btcb2BtcSats: number | null = null;
   btcb2BtcChangePercent: number | null = null;
@@ -126,21 +128,48 @@ export class MasterPageComponent implements OnInit, OnDestroy {
     @Inject(LOCALE_ID) private locale: string,
   ) { }
 
+  // Ticker de NonKYC (last_price/change_percent en texto); el de Neoxa solo si NonKYC no contesta.
+  private xbtTicker(nonkycPath: string, neoxaPath: string, nonkycPair: string, neoxaPair: string):
+    Observable<{ last: number, change: number | null, url: string } | null> {
+    const num = (v: any): number | null => {
+      const n = typeof v === 'string' ? parseFloat(v) : v;
+      return typeof n === 'number' && isFinite(n) ? n : null;
+    };
+    const neoxa = this.http.get<any>(neoxaPath).pipe(
+      map((res) => {
+        const t = res && res.ticker ? res.ticker : null;
+        const last = t ? num(t.lastPrice) : null;
+        return last !== null && last > 0
+          ? { last, change: num(t.changePercent), url: `https://neoxa.exchange/trade/${neoxaPair}` } : null;
+      }),
+      catchError(() => of(null)),
+    );
+    return this.http.get<any>(nonkycPath).pipe(
+      map((res) => {
+        const last = res ? num(res.last_price) : null;
+        return last !== null && last > 0
+          ? { last, change: num(res.change_percent), url: `https://nonkyc.io/market/${nonkycPair}` } : null;
+      }),
+      catchError(() => of(null)),
+      switchMap((t) => t ? of(t) : neoxa),
+    );
+  }
+
   private startBtcb2PricePolling(): void {
     this.priceSub = timer(0, 60000).subscribe(() => {
-      this.http.get<any>('/neoxa-ticker').pipe(catchError(() => of(null))).subscribe((res) => {
-        const t = res && res.ticker ? res.ticker : null;
-        if (t && typeof t.lastPrice === 'number') {
-          this.btcb2Price = t.lastPrice;
-          this.btcb2ChangePercent = typeof t.changePercent === 'number' ? t.changePercent : null;
+      this.xbtTicker('/nonkyc-ticker', '/neoxa-ticker', 'BTCB2_USDT', 'BTCB2_USDC').subscribe((t) => {
+        if (t) {
+          this.btcb2Price = t.last;
+          this.btcb2ChangePercent = t.change;
+          this.btcb2PriceUrl = t.url;
           this.recomputeYields();
         }
       });
-      this.http.get<any>('/neoxa-ticker-btc').pipe(catchError(() => of(null))).subscribe((res) => {
-        const t = res && res.ticker ? res.ticker : null;
-        if (t && typeof t.lastPrice === 'number') {
-          this.btcb2BtcSats = Math.round(t.lastPrice * 100000000);
-          this.btcb2BtcChangePercent = typeof t.changePercent === 'number' ? t.changePercent : null;
+      this.xbtTicker('/nonkyc-ticker-btc', '/neoxa-ticker-btc', 'BTCB2_BTC', 'BTCB2_BTC').subscribe((t) => {
+        if (t) {
+          this.btcb2BtcSats = Math.round(t.last * 100000000);
+          this.btcb2BtcChangePercent = t.change;
+          this.btcb2BtcUrl = t.url;
         }
       });
       // Dificultad de red (para el rendimiento por TH/s), igual que la web de Lazarus.

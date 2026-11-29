@@ -63,12 +63,12 @@
   <!-- Precio y rendimiento en MÓVIL: apilados junto al logo (en escritorio van en la nav) -->
   <div class="header-extras-mobile d-lg-none" *ngIf="btcb2Price !== null">
     <div class="stats-summary">
-      <a href="https://neoxa.exchange/trade/BTCB2_USDC" target="_blank" rel="noopener noreferrer">1 BTC = <b>${{ btcb2Price | number: '1.2-2' }}</b></a>
+      <a [href]="btcb2PriceUrl" target="_blank" rel="noopener noreferrer">1 BTC = <b>${{ btcb2Price | number: '1.2-2' }}</b></a>
       <span class="sep">·</span>
       <button type="button" class="stats-toggle" (click)="toggleGroup('mobile')" [attr.aria-expanded]="groups.mobile"><span class="caret">{{ groups.mobile ? '▾' : '▸' }}</span>&nbsp;<ng-container i18n="@@header.group-stats">Stats</ng-container></button>
     </div>
     <div class="stats-body" *ngIf="groups.mobile">
-      <a *ngIf="btcb2BtcSats !== null" href="https://neoxa.exchange/trade/BTCB2_BTC" target="_blank" rel="noopener noreferrer">1 BTC = <b>{{ btcb2BtcSats | number: '1.0-0' }}</b> Poolsats</a>
+      <a *ngIf="btcb2BtcSats !== null" [href]="btcb2BtcUrl" target="_blank" rel="noopener noreferrer">1 BTC = <b>{{ btcb2BtcSats | number: '1.0-0' }}</b> Poolsats</a>
       <a *ngIf="thsBtcDay !== null" href="https://www.miningrigrentals.com/rigs/blake2b" target="_blank" rel="noopener noreferrer">1 TH/s earns (est.) <b>{{ thsSatsDay | number: '1.0-0' }} sats/Day</b><span *ngIf="thsPoolsatsDay !== null"> ≈ {{ thsPoolsatsDay | number: '1.0-0' }} Poolsats</span><span *ngIf="thsUsdDay !== null"> · ${{ thsUsdDay | number: '1.2-2' }}</span></a>
       <a *ngIf="mrrBtcPerThDay !== null" href="https://www.miningrigrentals.com/rigs/blake2b" target="_blank" rel="noopener noreferrer">1 TH/s rent <b>{{ mrrPoolsatsPerThDay | number: '1.0-0' }} Poolsats/day</b><span *ngIf="mrrSatsPerThDay !== null"> ≈ {{ mrrSatsPerThDay | number: '1.0-0' }} sats</span><span *ngIf="mrrUsdPerThDay !== null"> · ${{ mrrUsdPerThDay | number: '1.2-2' }}</span></a>
       <a *ngIf="kwhPerBtc !== null" href="https://www.goldshell.com/" target="_blank" rel="noopener noreferrer">1 BTC = <b>{{ kwhPerBtc | number: '1.0-0' }} kWh</b> ({{ minerName }})</a>
@@ -142,15 +142,15 @@
       <li class="nav-item d-none d-lg-flex stat-group" id="grp-price" *ngIf="btcb2Price !== null">
           <button type="button" class="nav-link group-toggle" (click)="toggleGroup('price')" [attr.aria-expanded]="groups.open === 'price'"><span class="caret">{{ groups.open === 'price' ? '▾' : '▸' }}</span>&nbsp;<ng-container i18n="@@header.group-price">Price</ng-container></button>
         <ul class="group-items" *ngIf="groups.open === 'price'">
-          <!-- Precio de Bitcoin-Blake2b (BTCB2/USDC) en neoxa -->
+          <!-- Precio de Bitcoin-Blake2b (BTCB2/USDT) en NonKYC; Neoxa de reserva -->
           <li class="nav-item group-item" id="btn-price" *ngIf="btcb2Price !== null">
-            <a class="nav-link price-link" href="https://neoxa.exchange/trade/BTCB2_USDC" target="_blank" rel="noopener noreferrer" title="Bitcoin-Blake2b en neoxa.exchange (BTCB2/USDC)">
+            <a class="nav-link price-link" [href]="btcb2PriceUrl" target="_blank" rel="noopener noreferrer" title="Bitcoin-Blake2b (BTCB2/USD)">
               <span class="price-value">1 BTC = ${{ btcb2Price | number: '1.2-2' }}</span>
             </a>
           </li>
-          <!-- Precio de Bitcoin-Blake2b contra BTC (BTCB2/BTC) en neoxa -->
+          <!-- Precio de Bitcoin-Blake2b contra BTC (BTCB2/BTC) en NonKYC; Neoxa de reserva -->
           <li class="nav-item group-item" id="btn-price-btc" *ngIf="btcb2BtcSats !== null">
-            <a class="nav-link price-link" href="https://neoxa.exchange/trade/BTCB2_BTC" target="_blank" rel="noopener noreferrer" title="Bitcoin-Blake2b contra BTC en neoxa.exchange (BTCB2/BTC)">
+            <a class="nav-link price-link" [href]="btcb2BtcUrl" target="_blank" rel="noopener noreferrer" title="Bitcoin-Blake2b contra BTC (BTCB2/BTC)">
               <span class="price-value">1 BTC = {{ btcb2BtcSats | number: '1.0-0' }} Poolsats</span>
             </a>
           </li>
