@@ -12,9 +12,12 @@ class GuardService {
   ) {}
 
   trackerGuard(route: Route, segments: UrlSegment[]): boolean {
+    // mempool.kilombino.com (29 nov 2026, Kilombino): /tx/<txid> opens the full details on phones too,
+    // not the simplified tracker (links from Kilowallet and others want the details); the tracker
+    // only with an explicit ?mode=status.
     const preferredRoute = this.router.getCurrentNavigation()?.extractedUrl.queryParams?.mode;
     const path = this.router.getCurrentNavigation()?.extractedUrl.root.children.primary.segments;
-    return (preferredRoute === 'status' || (preferredRoute !== 'details' && this.navigationService.isInitialLoad())) && window.innerWidth <= 767.98 && !(path.length === 2 && ['push', 'test', 'preview'].includes(path[1].path));
+    return preferredRoute === 'status' && window.innerWidth <= 767.98 && !(path.length === 2 && ['push', 'test', 'preview'].includes(path[1].path));
   }
 }
 

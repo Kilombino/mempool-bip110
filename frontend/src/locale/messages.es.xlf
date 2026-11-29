@@ -7532,7 +7532,7 @@
       </trans-unit>
       <trans-unit id="5ad21d21f3e26ddfe0abeed499db5d5c0bd0e325" datatype="html">
         <source>Your transaction is in the mempool, but it will not be confirmed for some time.</source>
-        <target>Su transacción está en mempool, pero no se confirmará durante algún tiempo.</target>
+        <target>Tu transacción está en la mempool, pero tardará un tiempo en confirmarse.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/tracker/tracker.component.html</context>
           <context context-type="linenumber">159</context>
@@ -7541,7 +7541,7 @@
       </trans-unit>
       <trans-unit id="809118722b27889f5424609d1779f356bcef2cc2" datatype="html">
         <source>Your transaction is near the top of the mempool, and is expected to confirm soon.</source>
-        <target>Su transacción está cerca de la parte superior de mempool, y se espera que confirmar pronto.</target>
+        <target>Tu transacción está cerca de la parte superior de la mempool y se espera que se confirme pronto.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/tracker/tracker.component.html</context>
           <context context-type="linenumber">165</context>
@@ -7550,7 +7550,7 @@
       </trans-unit>
       <trans-unit id="ee76deb7716e90b79e557394b1d256079b7ec24e" datatype="html">
         <source>Your transaction is expected to confirm in the next block</source>
-        <target>Se espera que su transacción confirmar en el próximo bloque</target>
+        <target>Se espera que tu transacción se confirme en el próximo bloque</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/tracker/tracker.component.html</context>
           <context context-type="linenumber">171</context>
