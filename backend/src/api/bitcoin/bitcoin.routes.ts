@@ -874,6 +874,11 @@ class BitcoinRoutes {
     }
     try {
       const transaction = await transactionUtils.$getTransactionExtended(req.params.txId, true, false, false, true);
+      if (!transaction.status?.confirmed && mempool.isBelowDisplayFeerate(transaction.txid)) {
+        // In the node's mempool, but below MEMPOOL.MIN_DISPLAY_FEERATE: not in projected blocks
+        res.json({ ...transaction, belowDisplayFeerate: true, minDisplayFeerate: config.MEMPOOL.MIN_DISPLAY_FEERATE });
+        return;
+      }
       res.json(transaction);
     } catch (e) {
       let statusCode = 500;
@@ -1475,14 +1480,14 @@ class BitcoinRoutes {
     res.json({
       count: info.size,
       vsize: info.bytes,
-      total_fee: info.total_fee * 1e8,
+      total_fee: Math.round(info.total_fee * 1e8),
       fee_histogram: []
     });
   }
 
   private async getMempoolTxIds(req: Request, res: Response) {
     try {
-      const rawMempool = await bitcoinApi.$getRawMempool();
+      const rawMempool = await mempool.$getDisplayedTxids();
       res.send(rawMempool);
     } catch (e) {
       handleError(req, res, 500, e instanceof Error ? e.message : e);

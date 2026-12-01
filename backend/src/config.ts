@@ -36,6 +36,7 @@ interface IConfig {
     AUDIT: boolean;
     CLUSTER_MEMPOOL: boolean;
     CLUSTER_MEMPOOL_INDEXING: boolean;
+    MIN_DISPLAY_FEERATE: number;
     RUST_GBT: boolean;
     LIMIT_GBT: boolean;
     CPFP_INDEXING: boolean;
@@ -209,6 +210,7 @@ const defaults: IConfig = {
     'AUDIT': false,
     'CLUSTER_MEMPOOL': false,
     'CLUSTER_MEMPOOL_INDEXING': false,
+    'MIN_DISPLAY_FEERATE': 0, // sat/vB; 0 = off. Node mempool txs whose ancestor package rate is below this are ignored by the backend
     'RUST_GBT': true,
     'LIMIT_GBT': false,
     'CPFP_INDEXING': false,
