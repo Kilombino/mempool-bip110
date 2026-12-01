@@ -42,8 +42,8 @@ export class MasterPageComponent implements OnInit, OnDestroy {
 
   // Precio de Bitcoin-Blake2b desde NonKYC (Neoxa solo de reserva), en el header (par USDT y par BTC).
   btcb2Price: number | null = null;
-  btcb2PriceUrl = 'https://nonkyc.io/market/BTCB2_USDT';
-  btcb2BtcUrl = 'https://nonkyc.io/market/BTCB2_BTC';
+  btcb2PriceUrl = 'https://nonkyc.io/market/XBT_USDT';
+  btcb2BtcUrl = 'https://nonkyc.io/market/XBT_BTC';
   btcb2ChangePercent: number | null = null;
   btcb2BtcSats: number | null = null;
   btcb2BtcChangePercent: number | null = null;
@@ -157,7 +157,7 @@ export class MasterPageComponent implements OnInit, OnDestroy {
 
   private startBtcb2PricePolling(): void {
     this.priceSub = timer(0, 60000).subscribe(() => {
-      this.xbtTicker('/nonkyc-ticker', '/neoxa-ticker', 'BTCB2_USDT', 'BTCB2_USDC').subscribe((t) => {
+      this.xbtTicker('/nonkyc-ticker', '/neoxa-ticker', 'XBT_USDT', 'BTCB2_USDC').subscribe((t) => {
         if (t) {
           this.btcb2Price = t.last;
           this.btcb2ChangePercent = t.change;
@@ -165,7 +165,7 @@ export class MasterPageComponent implements OnInit, OnDestroy {
           this.recomputeYields();
         }
       });
-      this.xbtTicker('/nonkyc-ticker-btc', '/neoxa-ticker-btc', 'BTCB2_BTC', 'BTCB2_BTC').subscribe((t) => {
+      this.xbtTicker('/nonkyc-ticker-btc', '/neoxa-ticker-btc', 'XBT_BTC', 'BTCB2_BTC').subscribe((t) => {
         if (t) {
           this.btcb2BtcSats = Math.round(t.last * 100000000);
           this.btcb2BtcChangePercent = t.change;

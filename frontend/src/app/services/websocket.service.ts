@@ -356,7 +356,7 @@ export class WebsocketService {
     }, OFFLINE_PING_CHECK_AFTER_MS);
   }
 
-  // NonKYC BTCB2_USDT first; Neoxa's BTCB2_USDC only if NonKYC does not answer.
+  // NonKYC XBT_USDT (ex BTCB2_USDT) first; Neoxa's BTCB2_USDC only if NonKYC does not answer.
   private refreshBtcb2Price(): void {
     const neoxa = () => this.http.get<any>('/neoxa-ticker').subscribe({
       next: (res) => {

@@ -238,7 +238,7 @@ class Blake2bWidget {
 
   /**
    * XBT ticker in Neoxa's shape ({ ticker: { lastPrice, changePercent, high24h, low24h } }):
-   * NonKYC's BTCB2_<nonkyc> first, Neoxa's BTCB2_<neoxa> only if NonKYC does not answer.
+   * NonKYC's XBT_<nonkyc> first (BTCB2_<nonkyc> if they revert), Neoxa's BTCB2_<neoxa> only if NonKYC does not answer.
    * NonKYC refuses Tor exits, so this is fetched directly from the server.
    */
   private async $xbtTicker(nonkyc: string, neoxa: string): Promise<any> {
@@ -246,16 +246,19 @@ class Blake2bWidget {
       const n = typeof v === 'string' ? parseFloat(v) : v;
       return typeof n === 'number' && isFinite(n) ? n : null;
     };
-    try {
-      const t = await this.$json(`https://api.nonkyc.io/api/v2/ticker/BTCB2_${nonkyc}`);
-      const last = num(t?.last_price);
-      if (last !== null && last > 0) {
-        return { source: 'nonkyc', ticker: {
-          lastPrice: last, changePercent: num(t.change_percent), high24h: num(t.high), low24h: num(t.low),
-        } };
+    // NonKYC renamed BTCB2 -> XBT on 1 Dec 2026; BTCB2 kept as a last resort in case they revert.
+    for (const sym of ['XBT', 'BTCB2']) {
+      try {
+        const t = await this.$json(`https://api.nonkyc.io/api/v2/ticker/${sym}_${nonkyc}`);
+        const last = num(t?.last_price);
+        if (last !== null && last > 0) {
+          return { source: 'nonkyc', ticker: {
+            lastPrice: last, changePercent: num(t.change_percent), high24h: num(t.high), low24h: num(t.low),
+          } };
+        }
+      } catch (e) {
+        // try the next symbol, then Neoxa
       }
-    } catch (e) {
-      // fall back to Neoxa
     }
     const n = await this.$json(`https://neoxa.exchange/api/exchange/ticker/BTCB2_${neoxa}`);
     return { source: 'neoxa', ticker: n?.ticker };
