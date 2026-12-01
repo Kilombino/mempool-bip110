@@ -14,6 +14,7 @@ import accelerationApi from './services/acceleration';
 import redisCache from './redis-cache';
 import blocks from './blocks';
 import { ClusterMempool } from '../cluster-mempool/cluster-mempool';
+import { DisplayFilterResult, selectDisplayableTxids } from './mempool-display-filter';
 
 class Mempool {
   private inSync: boolean = false;
@@ -23,6 +24,8 @@ class Mempool {
   private spendMap = new Map<string, MempoolTransactionExtended>();
   private recentlyDeleted: MempoolTransactionExtended[][] = []; // buffer of transactions deleted in recent mempool updates
   private mempoolInfo: IBitcoinApi.MempoolInfo;
+  // MEMPOOL.MIN_DISPLAY_FEERATE: node mempool txs the backend deliberately skips
+  private displayFilter: DisplayFilterResult | null = null;
   public clusterMempool: ClusterMempool | null = null;
   private mempoolChangedCallback: ((newMempool: {[txId: string]: MempoolTransactionExtended; }, newTransactions: MempoolTransactionExtended[],
     deletedTransactions: MempoolTransactionExtended[][], accelerationDelta: string[]) => void) | undefined;
@@ -130,6 +133,36 @@ class Mempool {
   /** @asyncUnsafe */
   public async $setMempool(mempoolData: { [txId: string]: MempoolTransactionExtended }) {
     this.mempoolCache = mempoolData;
+    if (config.MEMPOOL.MIN_DISPLAY_FEERATE > 0) {
+      // Drop cached txs below the display threshold up front (own rate), so a restart does not
+      // trip the clear protection. Their in-cache descendants go too: the first poll re-adds a
+      // lifted parent and its children in the same batch, otherwise GBT would get the parent
+      // after the child and never link them (CPFP lost).
+      const dropped = new Set<string>();
+      for (const txid of Object.keys(this.mempoolCache)) {
+        const tx = this.mempoolCache[txid];
+        const vsize = tx.weight ? tx.weight / 4 : tx.vsize;
+        if (!vsize || (tx.fee || 0) / vsize < config.MEMPOOL.MIN_DISPLAY_FEERATE) {
+          dropped.add(txid);
+        }
+      }
+      let grew = dropped.size > 0;
+      while (grew) {
+        grew = false;
+        for (const txid of Object.keys(this.mempoolCache)) {
+          if (!dropped.has(txid) && this.mempoolCache[txid].vin.some(vin => dropped.has(vin.txid))) {
+            dropped.add(txid);
+            grew = true;
+          }
+        }
+      }
+      for (const txid of dropped) {
+        delete this.mempoolCache[txid];
+      }
+      if (dropped.size) {
+        logger.info(`Dropped ${dropped.size} cached mempool transactions below MIN_DISPLAY_FEERATE ${config.MEMPOOL.MIN_DISPLAY_FEERATE} sat/vB (or spending one)`);
+      }
+    }
     let count = 0;
     const redisTimer = Date.now();
     if (config.MEMPOOL.CACHE_ENABLED && config.REDIS.ENABLED) {
@@ -214,7 +247,49 @@ class Mempool {
 
   /** @asyncUnsafe */
   public async $updateMemPoolInfo() {
-    this.mempoolInfo = await this.$getMempoolInfo();
+    const info = await this.$getMempoolInfo();
+    if (this.displayFilter && config.MEMPOOL.MIN_DISPLAY_FEERATE > 0) {
+      // Report what the backend shows; keep the node's real figures alongside.
+      this.mempoolInfo = {
+        ...info,
+        size: this.displayFilter.count,
+        bytes: this.displayFilter.vsize,
+        total_fee: this.displayFilter.totalFee,
+        node_size: info.size,
+        node_bytes: info.bytes,
+        min_display_feerate: config.MEMPOOL.MIN_DISPLAY_FEERATE,
+      } as IBitcoinApi.MempoolInfo;
+    } else {
+      this.mempoolInfo = info;
+    }
+  }
+
+  /**
+   * Txids of the node mempool the backend should track. With MEMPOOL.MIN_DISPLAY_FEERATE > 0
+   * this reads `getrawmempool true` and drops packages below the threshold
+   * (see mempool-display-filter.ts); otherwise it is plain getrawmempool.
+   */
+  public async $getDisplayableRawMempool(): Promise<string[]> {
+    if (config.MEMPOOL.MIN_DISPLAY_FEERATE > 0 && config.MEMPOOL.BACKEND !== 'esplora') {
+      const rawMempool: IBitcoinApi.RawMempool = await bitcoinClient.getRawMemPool(true);
+      this.displayFilter = selectDisplayableTxids(rawMempool, config.MEMPOOL.MIN_DISPLAY_FEERATE);
+      return this.displayFilter.txids;
+    }
+    this.displayFilter = null;
+    return bitcoinApi.$getRawMempool();
+  }
+
+  /** The txids the backend tracks (all of the node's when the display filter is off). */
+  public async $getDisplayedTxids(): Promise<string[]> {
+    if (this.displayFilter && config.MEMPOOL.MIN_DISPLAY_FEERATE > 0) {
+      return this.displayFilter.txids;
+    }
+    return bitcoinApi.$getRawMempool();
+  }
+
+  /** True if the node has this tx in its mempool but the backend skips it (below MIN_DISPLAY_FEERATE). */
+  public isBelowDisplayFeerate(txid: string): boolean {
+    return !!this.displayFilter?.hidden.has(txid);
   }
 
   public getMempoolInfo(): IBitcoinApi.MempoolInfo {

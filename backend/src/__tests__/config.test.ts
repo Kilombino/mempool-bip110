@@ -47,6 +47,7 @@ describe('Mempool Backend Config', () => {
         LIMIT_GBT: false,
         CLUSTER_MEMPOOL: false,
         CLUSTER_MEMPOOL_INDEXING: false,
+        MIN_DISPLAY_FEERATE: 0,
         CPFP_INDEXING: false,
         MAX_BLOCKS_BULK_QUERY: 0,
         DISK_CACHE_BLOCK_INTERVAL: 6,
