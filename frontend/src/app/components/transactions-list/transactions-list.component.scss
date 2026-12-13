@@ -100,6 +100,25 @@
 	&.sighash-131 {
 		--sigColor: var(--pink);
 	}
+	// BLAKE2b chain: unified sighash (0x20 bit), same colour as its base type
+	&.sighash-33 {
+		--sigColor: var(--green);
+	}
+	&.sighash-34 {
+		--sigColor: gold;
+	}
+	&.sighash-35 {
+		--sigColor: cornflowerblue;
+	}
+	&.sighash-161 {
+		--sigColor: darkviolet;
+	}
+	&.sighash-162 {
+		--sigColor: darkorange;
+	}
+	&.sighash-163 {
+		--sigColor: var(--pink);
+	}
 	&.sig-no-lock {
 		--sigColor: var(--red);
 	}
