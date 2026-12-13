@@ -145,6 +145,8 @@ export enum SighashFlag {
   ALL = 1,
   NONE = 2,
   SINGLE = 3,
+  // BLAKE2b chain: unified opt-in sighash (Knots SIGHASH_UNIFIED), this chain's replay protection
+  UNIFIED = 0x20,
   ANYONECANPAY = 0x80
 }
 
@@ -166,6 +168,13 @@ export const SighashLabels: Record<number, string> = {
   '129': 'SIGHASH_ALL | ACP',
   '130': 'SIGHASH_NONE | ACP',
   '131': 'SIGHASH_SINGLE | ACP',
+  // BLAKE2b chain: unified sighash (0x20 bit)
+  '33': 'SIGHASH_ALL | UNIFIED',
+  '34': 'SIGHASH_NONE | UNIFIED',
+  '35': 'SIGHASH_SINGLE | UNIFIED',
+  '161': 'SIGHASH_ALL | UNIFIED | ACP',
+  '162': 'SIGHASH_NONE | UNIFIED | ACP',
+  '163': 'SIGHASH_SINGLE | UNIFIED | ACP',
 };
 
 export interface SigInfo {
@@ -178,16 +187,21 @@ export class Sighash {
     return val >= SighashFlag.ANYONECANPAY;
   }
 
+  // the base type lives in the low bits; 0x20 (unified) and 0x80 (ACP) are modifiers
   static isNone(val: SighashValue): boolean {
-    return (val & 0x7F) === SighashFlag.NONE;
+    return (val & 0x1F) === SighashFlag.NONE;
   }
 
   static isSingle(val: SighashValue): boolean {
-    return (val & 0x7F) === SighashFlag.SINGLE;
+    return (val & 0x1F) === SighashFlag.SINGLE;
   }
 
   static isAll(val: SighashValue): boolean {
-    return (val & 0x7F) === SighashFlag.ALL;
+    return (val & 0x1F) === SighashFlag.ALL;
+  }
+
+  static isUnified(val: SighashValue): boolean {
+    return (val & SighashFlag.UNIFIED) !== 0;
   }
 
   static isDefault(val: SighashValue): boolean {
@@ -197,6 +211,11 @@ export class Sighash {
 
 export function decodeSighashFlag(sighash: number): SighashValue {
   if (sighash >= 0 && sighash <= 0x03 || sighash > 0x80 && sighash <= 0x83) {
+    return sighash as SighashValue;
+  }
+  // BLAKE2b chain: the same types with the unified bit (0x21-0x23, 0xa1-0xa3). Without this they
+  // fell through to SIGHASH_DEFAULT, a Taproot-only value, on ordinary ECDSA inputs.
+  if (sighash > 0x20 && sighash <= 0x23 || sighash > 0xa0 && sighash <= 0xa3) {
     return sighash as SighashValue;
   }
   return SighashFlag.DEFAULT;
