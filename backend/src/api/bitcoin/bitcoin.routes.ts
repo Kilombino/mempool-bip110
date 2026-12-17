@@ -1368,9 +1368,14 @@ class BitcoinRoutes {
   }
 
   private async getAddressTransactionSummary(req: Request, res: Response): Promise<void> {
-    if (config.MEMPOOL.BACKEND !== 'esplora') {
+    if (config.MEMPOOL.BACKEND !== 'electrum') {
       handleError(req, res, 405, 'Address summary lookups require mempool/electrs backend.');
       return;
+    }
+    try {
+      res.json(await bitcoinApi.$getAddressTransactionSummary(req.params.address));
+    } catch (e) {
+      handleError(req, res, 500, 'Failed to get address summary');
     }
   }
 
@@ -1452,9 +1457,20 @@ class BitcoinRoutes {
   }
 
   private async getScriptHashTransactionSummary(req: Request, res: Response): Promise<void> {
-    if (config.MEMPOOL.BACKEND !== 'esplora') {
+    if (config.MEMPOOL.BACKEND !== 'electrum') {
       handleError(req, res, 405, 'Scripthash summary lookups require mempool/electrs backend.');
       return;
+    }
+    if (!SCRIPT_HASH_REGEX.test(req.params.scripthash)) {
+      handleError(req, res, 400, `Invalid scripthash`);
+      return;
+    }
+    try {
+      // electrum expects scripthashes in little-endian
+      const electrumScripthash = req.params.scripthash.match(/../g)?.reverse().join('') ?? '';
+      res.json(await bitcoinApi.$getScriptHashTransactionSummary(electrumScripthash));
+    } catch (e) {
+      handleError(req, res, 500, 'Failed to get scripthash summary');
     }
   }
 

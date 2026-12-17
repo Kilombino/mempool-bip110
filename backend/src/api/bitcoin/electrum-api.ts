@@ -50,20 +50,21 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
     try {
       const balance = await this.$getScriptHashBalance(addressInfo.scriptPubKey);
       const history = await this.$getScriptHashHistory(addressInfo.scriptPubKey);
+      const utxoCounts = await this.$countUtxos(this.encodeScriptHash(addressInfo.scriptPubKey));
 
       const unconfirmed = history.filter((h) => h.fee).length;
 
       return {
         'address': addressInfo.address,
         'chain_stats': {
-          'funded_txo_count': 0,
+          'funded_txo_count': utxoCounts.confirmed,
           'funded_txo_sum': balance.confirmed ? balance.confirmed : 0,
           'spent_txo_count': 0,
           'spent_txo_sum': balance.confirmed < 0 ? balance.confirmed : 0,
           'tx_count': history.length - unconfirmed,
         },
         'mempool_stats': {
-          'funded_txo_count': 0,
+          'funded_txo_count': utxoCounts.unconfirmed,
           'funded_txo_sum': balance.unconfirmed > 0 ? balance.unconfirmed : 0,
           'spent_txo_count': 0,
           'spent_txo_sum': balance.unconfirmed < 0 ? -balance.unconfirmed : 0,
@@ -122,18 +123,19 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
       }
 
       const unconfirmed = history ? history.filter((h) => h.fee).length : 0;
+      const utxoCounts = await this.$countUtxos(scripthash);
 
       return {
         'scripthash': scripthash,
         'chain_stats': {
-          'funded_txo_count': 0,
+          'funded_txo_count': utxoCounts.confirmed,
           'funded_txo_sum': balance.confirmed ? balance.confirmed : 0,
           'spent_txo_count': 0,
           'spent_txo_sum': balance.confirmed < 0 ? balance.confirmed : 0,
           'tx_count': (history?.length || 0) - unconfirmed,
         },
         'mempool_stats': {
-          'funded_txo_count': 0,
+          'funded_txo_count': utxoCounts.unconfirmed,
           'funded_txo_sum': balance.unconfirmed > 0 ? balance.unconfirmed : 0,
           'spent_txo_count': 0,
           'spent_txo_sum': balance.unconfirmed < 0 ? -balance.unconfirmed : 0,
@@ -297,6 +299,131 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
         memoryCache.set('Scripthash_getHistory', scriptHash, history, 2);
         return history;
       });
+  }
+
+  /**
+   * Cuántas salidas sin gastar tiene el script, confirmadas y en el mempool. Electrum no da
+   * recuentos de salidas, y con 0 la web no pedía nunca las UTXOs (ni pintaba las burbujas);
+   * se cuentan con listunspent y se sirven como funded_txo_count (spent 0), que es lo único
+   * que la web usa: utxos = funded - spent.
+   */
+  private async $countUtxos(scripthash: string): Promise<{ confirmed: number, unconfirmed: number }> {
+    let counts = memoryCache.get<{ confirmed: number, unconfirmed: number }>('Scripthash_utxoCount', scripthash);
+    if (!counts) {
+      const utxos: IElectrumApi.ScriptHashUtxos[] = await this.electrumClient.blockchainScripthash_listunspent(scripthash) || [];
+      const unconfirmed = utxos.filter((u) => !(u.height > 0)).length;
+      counts = { confirmed: utxos.length - unconfirmed, unconfirmed };
+      memoryCache.set('Scripthash_utxoCount', scripthash, counts, 2);
+    }
+    return counts;
+  }
+
+  /** @asyncUnsafe */
+  async $getAddressTransactionSummary(address: string): Promise<IEsploraApi.AddressTxSummary[]> {
+    const addressInfo = await this.bitcoindClient.validateAddress(address);
+    if (!addressInfo || !addressInfo.isvalid) {
+      throw new Error('Invalid Bitcoin address');
+    }
+    return this.$getScriptHashTransactionSummary(this.encodeScriptHash(addressInfo.scriptPubKey), addressInfo.scriptPubKey);
+  }
+
+  /**
+   * `/txs/summary` de Esplora sobre Electrum: cuánto cambió el saldo del script en cada
+   * transacción confirmada, de la más nueva a la más vieja, como mucho las SUMMARY_MAX_TXS
+   * más recientes (Esplora corta igual). Cada tx del historial se lee una vez del nodo (sin
+   * prevouts): lo que entra son sus salidas a este script; lo que sale, las entradas que gastan
+   * una salida de este script, cuyo valor está en otra tx del mismo historial. Si esa tx queda
+   * fuera de la ventana se lee aparte. Las confirmadas no cambian: el resultado por tx se
+   * guarda (summaryCache), así que una dirección solo cuesta la primera vez y luego lo nuevo.
+   * Una sola consulta a la vez por script (summaryInflight).
+   */
+  async $getScriptHashTransactionSummary(scripthash: string, scriptPubKey?: string): Promise<IEsploraApi.AddressTxSummary[]> {
+    const key = scripthash + (scriptPubKey ? '' : ':sh');
+    const running = this.summaryInflight.get(key);
+    if (running) {
+      return running;
+    }
+    const job = this.$buildSummary(scripthash, scriptPubKey).finally(() => this.summaryInflight.delete(key));
+    this.summaryInflight.set(key, job);
+    return job;
+  }
+
+  private static readonly SUMMARY_MAX_TXS = 5000;
+  private static readonly SUMMARY_CACHE_MAX = 500000;
+  private summaryInflight = new Map<string, Promise<IEsploraApi.AddressTxSummary[]>>();
+  private summaryCache = new Map<string, { value: number, time: number }>();
+
+  private async $buildSummary(scripthash: string, scriptPubKey?: string): Promise<IEsploraApi.AddressTxSummary[]> {
+    let history = memoryCache.get<IElectrumApi.ScriptHashHistory[]>('Scripthash_getHistory', scripthash);
+    if (!history) {
+      history = await this.electrumClient.blockchainScripthash_getHistory(scripthash) as IElectrumApi.ScriptHashHistory[];
+      memoryCache.set('Scripthash_getHistory', scripthash, history, 2);
+    }
+    const confirmed = (history || []).filter((h) => h.height > 0);
+    confirmed.sort((a, b) => b.height - a.height);
+    const window = confirmed.slice(0, BitcoindElectrsApi.SUMMARY_MAX_TXS);
+    const inHistory = new Set(confirmed.map((h) => h.tx_hash));
+
+    // Lo que falta en caché: se leen las tx y se sacan las salidas del script
+    const missing = window.filter((h) => !this.summaryCache.has(scripthash + h.tx_hash));
+    if (missing.length) {
+      const txs = new Map<string, any>();
+      const getTx = async (txid: string): Promise<any> => {
+        let tx = txs.get(txid);
+        if (!tx) {
+          tx = await this.$getRawTransaction(txid, true, false);
+          // Solo lo que hace falta: script y valor de cada salida, y qué gasta cada entrada
+          tx = {
+            time: tx.blocktime || tx.time || 0,
+            vout: tx.vout.map((o) => ({ s: o.scriptPubKey?.hex, v: o.value })),
+            vin: tx.vin.filter((i) => i.txid).map((i) => ({ t: i.txid, n: i.vout })),
+          };
+        }
+        txs.set(txid, tx);
+        return tx;
+      };
+      const script = scriptPubKey || null;
+      const isMine = (o: { s: string }): boolean => {
+        // Sin el script (ruta por scripthash) se reconoce por su hash
+        if (script) {
+          return o.s === script;
+        }
+        return this.encodeScriptHash(o.s) === scripthash;
+      };
+      for (const h of missing) {
+        const tx = await getTx(h.tx_hash);
+        let value = 0;
+        for (const o of tx.vout) {
+          if (isMine(o)) {
+            value += o.v;
+          }
+        }
+        for (const i of tx.vin) {
+          if (!inHistory.has(i.t)) {
+            continue; // no gasta nada de este script
+          }
+          const prev = await getTx(i.t);
+          const o = prev.vout[i.n];
+          if (o && isMine(o)) {
+            value -= o.v;
+          }
+        }
+        if (this.summaryCache.size >= BitcoindElectrsApi.SUMMARY_CACHE_MAX) {
+          // Se olvida lo más viejo (orden de inserción del Map)
+          const drop = this.summaryCache.size - BitcoindElectrsApi.SUMMARY_CACHE_MAX + 1;
+          const it = this.summaryCache.keys();
+          for (let k = 0; k < drop; k++) {
+            this.summaryCache.delete(it.next().value as string);
+          }
+        }
+        this.summaryCache.set(scripthash + h.tx_hash, { value, time: tx.time });
+      }
+    }
+
+    return window.map((h) => {
+      const c = this.summaryCache.get(scripthash + h.tx_hash);
+      return { txid: h.tx_hash, height: h.height, value: c?.value ?? 0, time: c?.time ?? 0 };
+    });
   }
 
   private encodeScriptHash(scriptPubKey: string): string {
