@@ -343,14 +343,40 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
     if (running) {
       return running;
     }
-    const job = this.$buildSummary(scripthash, scriptPubKey).finally(() => this.summaryInflight.delete(key));
+    // Tope global: como mucho SUMMARY_MAX_RUNNING en marcha y SUMMARY_MAX_QUEUED esperando; más,
+    // error (la ruta da 500 y la web enseña "no se pudo cargar"). Así muchas direcciones enormes
+    // a la vez no pueden tener el nodo ocupado con getrawtransaction.
+    if (this.summaryInflight.size >= BitcoindElectrsApi.SUMMARY_MAX_RUNNING + BitcoindElectrsApi.SUMMARY_MAX_QUEUED) {
+      throw new Error('summary busy');
+    }
+    const job = this.$summarySlot(() => this.$buildSummary(scripthash, scriptPubKey)).finally(() => this.summaryInflight.delete(key));
     this.summaryInflight.set(key, job);
     return job;
   }
 
   private static readonly SUMMARY_MAX_TXS = 5000;
   private static readonly SUMMARY_CACHE_MAX = 500000;
+  private static readonly SUMMARY_MAX_RUNNING = 2;
+  private static readonly SUMMARY_MAX_QUEUED = 8;
+  private summaryRunning = 0;
+  private summaryWaiting: (() => void)[] = [];
   private summaryInflight = new Map<string, Promise<IEsploraApi.AddressTxSummary[]>>();
+
+  private async $summarySlot<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.summaryRunning >= BitcoindElectrsApi.SUMMARY_MAX_RUNNING) {
+      await new Promise<void>((resolve) => this.summaryWaiting.push(resolve));
+    }
+    this.summaryRunning++;
+    try {
+      return await fn();
+    } finally {
+      this.summaryRunning--;
+      const next = this.summaryWaiting.shift();
+      if (next) {
+        next();
+      }
+    }
+  }
   private summaryCache = new Map<string, { value: number, time: number }>();
 
   private async $buildSummary(scripthash: string, scriptPubKey?: string): Promise<IEsploraApi.AddressTxSummary[]> {
