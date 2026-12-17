@@ -357,6 +357,7 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
   private static readonly SUMMARY_MAX_TXS = 5000;
   private static readonly SUMMARY_CACHE_MAX = 500000;
   private static readonly SUMMARY_MAX_RUNNING = 2;
+  private static readonly SUMMARY_MAX_RPC = 25000;
   private static readonly SUMMARY_MAX_QUEUED = 8;
   private summaryRunning = 0;
   private summaryWaiting: (() => void)[] = [];
@@ -394,9 +395,15 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
     const missing = window.filter((h) => !this.summaryCache.has(scripthash + h.tx_hash));
     if (missing.length) {
       const txs = new Map<string, any>();
+      let calls = 0;
       const getTx = async (txid: string): Promise<any> => {
         let tx = txs.get(txid);
         if (!tx) {
+          // tope de lecturas al nodo por consulta: una dirección con consolidaciones enormes no
+          // puede tener ocupado el nodo horas (lo ya calculado queda en caché para la próxima)
+          if (++calls > BitcoindElectrsApi.SUMMARY_MAX_RPC) {
+            throw new Error('summary too large');
+          }
           tx = await this.$getRawTransaction(txid, true, false);
           // Solo lo que hace falta: script y valor de cada salida, y qué gasta cada entrada
           tx = {
