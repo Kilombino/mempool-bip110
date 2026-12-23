@@ -1,5 +1,4 @@
-# The build output is static files, so build it natively and only copy it into the target arch.
-FROM --platform=$BUILDPLATFORM node:24.13-bookworm-slim AS builder
+FROM node:26.15-bookworm-slim AS builder
 
 ARG commitHash
 ENV DOCKER_COMMIT_HASH=${commitHash}
@@ -14,7 +13,7 @@ RUN npm install --omit=dev --omit=optional
 
 RUN npm run build
 
-FROM nginx:1.27.0-alpine
+FROM nginx:1.31.11-alpine
 
 WORKDIR /patch
 
