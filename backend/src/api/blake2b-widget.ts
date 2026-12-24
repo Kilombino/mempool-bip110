@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import bitcoinClient from './bitcoin/bitcoin-client';
 import logger from '../logger';
 import difficultyAdjustment from './difficulty-adjustment';
+import widgetBlocks, { RecentBlock, BLOCK_WEIGHT_LIMIT } from './blake2b-widget-blocks';
+import blocks from './blocks';
 
 /**
  * Datos del cabecero de mempool.kilombino.com ya calculados, para el widget de Android
@@ -104,6 +106,17 @@ interface WidgetData {
   difficultyRemainingBlocks: number | null;
   difficultyRetargetDate: number | null;
   difficultyRetargetHeight: number | null;
+  // The last blocks for the widget's jars (see blake2b-widget-blocks.ts): fullness out of
+  // blockWeightLimit, cesspool.lol's sewage grade (null if unknown), pool, time since the previous.
+  recentBlocks: RecentBlock[] | null;
+  blockWeightLimit: number;
+  // Fee rate (sat/vB) to enter the next block counting only non-spam transactions, from our
+  // mining node's template, which Sift keeps spam out of; nextBlockFee is the usual one.
+  cleanFee: number | null;
+  cleanFeeFull: boolean | null;
+  cleanFeeHeight: number | null;
+  nextBlockFee: number | null;
+  minRelayFee: number | null;
 }
 
 const EPOCH = 2016;
@@ -171,7 +184,12 @@ class Blake2bWidget {
 
   public async $get(): Promise<WidgetData> {
     const now = Date.now();
-    if (this.cache && now - this.cache.updated < CACHE_MS) {
+    // A new block makes the cache old at once: the widget's jars and the clean fee follow the tip.
+    let tip = 0;
+    try { tip = blocks.getCurrentBlockHeight(); } catch (e) { tip = 0; }
+    const shownTip = this.cache?.recentBlocks?.[0]?.height ?? this.cache?.height ?? null;
+    const newTip = tip > 0 && shownTip !== null && tip > shownTip;
+    if (this.cache && now - this.cache.updated < CACHE_MS && !newTip) {
       return { ...this.cache, pollMinutes: this.pollMinutes() };
     }
     if (!this.inflight) {
@@ -270,7 +288,7 @@ class Blake2bWidget {
       try { return await p; } catch (e) { return null; }
     };
 
-    const [bci, hashps, hashps144, usdTicker, mrr, kraken, spamTicker, eurusd] = await Promise.all([
+    const [bci, hashps, hashps144, usdTicker, mrr, kraken, spamTicker, eurusd, recent, clean] = await Promise.all([
       settle(bitcoinClient.getBlockchainInfo() as Promise<any>),
       settle(bitcoinClient.getNetworkHashPs(1008) as Promise<number>),
       settle(bitcoinClient.getNetworkHashPs(144) as Promise<number>),
@@ -279,6 +297,8 @@ class Blake2bWidget {
       settle(this.$json('https://api.kraken.com/0/public/Ticker?pair=XBTUSD')),
       settle(this.$xbtTicker('BTC', 'BTC')),
       settle(this.$json('https://api.kraken.com/0/public/Ticker?pair=EURUSD')),
+      settle(widgetBlocks.$recentBlocks()),
+      settle(widgetBlocks.$cleanFee()),
     ]);
 
     let stale = false;
@@ -385,6 +405,13 @@ class Blake2bWidget {
       fiatPerUsd: fiat?.rates ?? prev?.fiatPerUsd ?? null,
       fiatDate: fiat?.date ?? prev?.fiatDate ?? null,
       ...this.difficultyFields(difficulty, diffPrev, da, height, prev),
+      recentBlocks: recent ?? (prev && Date.now() - prev.updated < STALE_MAX_MS ? prev.recentBlocks : null),
+      blockWeightLimit: BLOCK_WEIGHT_LIMIT,
+      cleanFee: clean?.cleanFee ?? null,
+      cleanFeeFull: clean?.cleanFeeFull ?? null,
+      cleanFeeHeight: clean?.cleanFeeHeight ?? null,
+      nextBlockFee: clean?.nextBlockFee ?? null,
+      minRelayFee: clean?.minRelayFee ?? null,
     };
     if (stale) { logger.debug('blake2b widget: some sources failed, serving last good values'); }
     this.cache = data;
