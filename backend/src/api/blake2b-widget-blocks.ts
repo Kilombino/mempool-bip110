@@ -27,7 +27,8 @@ export { BLOCK_WEIGHT_LIMIT };
  * clean transaction, anything paying the node's minimum relay fee gets in.
  */
 
-const RECENT = 5;
+// The widget shows up to 11: the newest one big and two rows of five.
+const RECENT = 11;
 const CESSPOOL = 'https://cesspool.lol/api/v1/block/';
 const CESSPOOL_TIMEOUT_MS = 6_000;
 // cesspool asks for under 30 requests a minute; we make at most RECENT per widget refresh (60 s).
@@ -43,6 +44,7 @@ export interface RecentBlock {
   weight: number;
   size: number;
   txCount: number;
+  totalFees: number | null; // sats paid in fees (coinbase reward minus subsidy)
   fullPct: number;         // weight / 800,000 × 100
   pool: string | null;     // mempool's pool name
   grade: string | null;    // pristine | tainted | foul | raw, null if unknown
@@ -56,6 +58,7 @@ export interface CleanFee {
   cleanFeeFull: boolean | null;   // true when the clean block is full (the fee is a real cut-off)
   cleanFeeHeight: number | null;  // the height the template is for
   nextBlockFee: number | null;    // the usual "next block" (high priority) fee, spam included
+  cleanBlockTxs: number | null;   // transactions in that clean next block (the template)
   minRelayFee: number | null;     // the node's minimum relay fee, sat/vB
 }
 
@@ -66,9 +69,26 @@ class Blake2bWidgetBlocks {
   private grades = new Map<number, Grade>();
 
   public async $recentBlocks(): Promise<RecentBlock[] | null> {
-    const all = blocks.getBlocks();
-    if (!all?.length) { return null; }
-    const sorted = [...all].filter(b => !(b as any).stale).sort((a, b) => b.height - a.height);
+    // Consecutive blocks from the newest down; memory can have gaps (a restart from an old cache).
+    const run = (list: any[] | undefined): any[] => {
+      const sorted = [...(list || [])].filter(b => !b.stale).sort((a, b) => b.height - a.height);
+      const out: any[] = [];
+      for (const b of sorted) {
+        if (out.length && b.height !== out[out.length - 1].height - 1) { break; }
+        if (!out.length || b.height !== out[out.length - 1].height) { out.push(b); }
+        if (out.length > RECENT) { break; }
+      }
+      return out;
+    };
+    let sorted = run(blocks.getBlocks());
+    // Fewer in memory than shown (right after a start): the same lookup /api/v1/blocks makes.
+    if (sorted.length < RECENT + 1) {
+      try {
+        const more = run(await blocks.$getBlocks(undefined, RECENT + 1));
+        if (more.length > sorted.length) { sorted = more; }
+      } catch (e) { /* keep what memory has */ }
+    }
+    if (!sorted.length) { return null; }
     const shown = sorted.slice(0, RECENT);
     await Promise.all(shown.map(b => this.$grade(b.height, b.id)));
     this.trim(shown[shown.length - 1].height);
@@ -84,6 +104,7 @@ class Blake2bWidgetBlocks {
         weight: b.weight,
         size: b.size,
         txCount: b.tx_count,
+        totalFees: typeof b.extras?.totalFees === 'number' && isFinite(b.extras.totalFees) ? b.extras.totalFees : null,
         fullPct: Math.round(b.weight / BLOCK_WEIGHT_LIMIT * 1000) / 10,
         pool: b.extras?.pool?.name ?? null,
         grade: own?.grade ?? null,
@@ -136,7 +157,7 @@ class Blake2bWidgetBlocks {
       const f = feeApi.getRecommendedFee();
       nextBlockFee = typeof f?.fastestFee === 'number' && isFinite(f.fastestFee) ? f.fastestFee : null;
     } catch (e) { nextBlockFee = null; }
-    const none: CleanFee = { cleanFee: null, cleanFeeFull: null, cleanFeeHeight: null, nextBlockFee, minRelayFee: null };
+    const none: CleanFee = { cleanFee: null, cleanFeeFull: null, cleanFeeHeight: null, nextBlockFee, minRelayFee: null, cleanBlockTxs: null };
     let gbt: any;
     try {
       gbt = await bitcoinClient.getBlockTemplate({ rules: ['segwit', 'blake2b'] });
@@ -147,7 +168,8 @@ class Blake2bWidgetBlocks {
     const info: any = mempool.getMempoolInfo();
     const minRelay = typeof info?.mempoolminfee === 'number' ? Math.round(info.mempoolminfee * 1e8) / 1000 : null; // BTC/kvB → sat/vB
     const r = computeCleanFee(gbt?.transactions, gbt?.weightlimit, mempool.getMempool(), minRelay);
-    return { ...none, ...r, cleanFeeHeight: typeof gbt?.height === 'number' ? gbt.height : null, minRelayFee: minRelay };
+    return { ...none, ...r, cleanFeeHeight: typeof gbt?.height === 'number' ? gbt.height : null, minRelayFee: minRelay,
+      cleanBlockTxs: Array.isArray(gbt?.transactions) ? gbt.transactions.length : null };
   }
 }
 

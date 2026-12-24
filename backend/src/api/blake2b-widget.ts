@@ -117,6 +117,7 @@ interface WidgetData {
   cleanFeeHeight: number | null;
   nextBlockFee: number | null;
   minRelayFee: number | null;
+  cleanBlockTxs: number | null;
 }
 
 const EPOCH = 2016;
@@ -412,6 +413,7 @@ class Blake2bWidget {
       cleanFeeHeight: clean?.cleanFeeHeight ?? null,
       nextBlockFee: clean?.nextBlockFee ?? null,
       minRelayFee: clean?.minRelayFee ?? null,
+      cleanBlockTxs: clean?.cleanBlockTxs ?? null,
     };
     if (stale) { logger.debug('blake2b widget: some sources failed, serving last good values'); }
     this.cache = data;
