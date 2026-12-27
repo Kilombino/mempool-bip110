@@ -4,7 +4,7 @@ import { tap, shareReplay } from 'rxjs/operators';
 import { EChartsOption } from '../../graphs/echarts';
 import { BitnodesService, Blake2bPeersResponse } from '../../services/bitnodes.service';
 import { download } from '../../shared/graphs.utils';
-import { isMobile } from '../../shared/common.utils';
+import { isMobile, escapeHtml } from '../../shared/common.utils';
 
 @Component({
   selector: 'app-blake2b-peers-chart',
@@ -67,7 +67,7 @@ export class Blake2bPeersChartComponent implements OnInit {
         tooltip: {
           formatter: () => {
             const pct = total > 0 ? ((v.count / total) * 100).toFixed(1) : '0.0';
-            return `<b style="color: white">${v.version}</b><br>` +
+            return `<b style="color: white">${escapeHtml(v.version)}</b><br>` +
               `${v.count} peers (${pct}%)<br>` +
               `<span style="color:#aaa">${v.inbound} in · ${v.outbound} out</span>`;
           }

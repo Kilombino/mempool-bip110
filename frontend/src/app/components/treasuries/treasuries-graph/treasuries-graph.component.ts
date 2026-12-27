@@ -24,6 +24,7 @@ const periodSeconds = {
   '1y': (60 * 60 * 24 * 365),
 };
 
+import { escapeHtml } from '@app/shared/common.utils';
 @Component({
   selector: 'app-treasuries-graph',
   templateUrl: './treasuries-graph.component.html',
@@ -313,7 +314,7 @@ export class TreasuriesGraphComponent implements OnInit, OnChanges, OnDestroy {
                 const marker = `<span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:${markerColor};"></span>`;
 
                 tooltip += `<div style="display: flex; justify-content: space-between;">
-                  <span style="text-align: left; margin-right: 10px;">${marker} ${treasury.name || treasury.enterprise || treasury.wallet}:</span>
+                  <span style="text-align: left; margin-right: 10px;">${marker} ${escapeHtml(treasury.name || treasury.enterprise || treasury.wallet)}:</span>
                   <span style="text-align: right;">${this.formatBTC(balance)}</span>
                 </div>`;
               }

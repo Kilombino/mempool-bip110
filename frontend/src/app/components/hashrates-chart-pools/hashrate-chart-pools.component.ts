@@ -19,6 +19,7 @@ interface Hashrate {
   poolName: string;
 }
 
+import { escapeHtml } from '@app/shared/common.utils';
 @Component({
   selector: 'app-hashrate-chart-pools',
   templateUrl: './hashrate-chart-pools.component.html',
@@ -236,7 +237,7 @@ export class HashrateChartPoolsComponent implements OnInit {
           data.sort((a, b) => b.data[1] - a.data[1]);
           for (const pool of data) {
             if (pool.data[1] > 0) {
-              tooltip += `${pool.marker} ${pool.seriesName}: ${pool.data[1].toFixed(2)}%<br>`;
+              tooltip += `${pool.marker} ${escapeHtml(pool.seriesName)}: ${pool.data[1].toFixed(2)}%<br>`;
             }
           }
           return tooltip;

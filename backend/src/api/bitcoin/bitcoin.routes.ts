@@ -382,10 +382,16 @@ class BitcoinRoutes {
     }
   }
 
+  // Peers choose their own subver, and the node lets almost any printable character through
+  // (including < > " ' &). Keep only what real user agents use, so it is safe to show anywhere.
+  private static cleanSubver(raw: unknown): string {
+    return String(raw || '').replace(/[^A-Za-z0-9 .,;:_\-\/()@?+]/g, '').slice(0, 120);
+  }
+
   // Etiqueta corta y humana de una subversion (user agent): "Knots 20260508 rc5",
   // "Core 29.1.0", etc. Usada para peers y para nuestro propio nodo.
   private blake2bVersionLabel(rawSubver: string): string {
-    const subver: string = (rawSubver || '').replace(/\//g, '');
+    const subver: string = BitcoinRoutes.cleanSubver(rawSubver).replace(/\//g, '');
     const knots = /knots/i.test(subver);
     const core = subver.match(/Satoshi:([0-9]+\.[0-9]+\.[0-9]+)/i); // 29.4.1, 29.4.2, …
     const rc = subver.match(/(202[0-9]{5})(rc[0-9]+)?/i);           // 20260508 (+ optional rc)
@@ -442,7 +448,7 @@ class BitcoinRoutes {
       const labels: { label: string; version: string }[] = [];
       let total = 0;
       for (const p of peers) {
-        const rawSubver: string = p.subver || '';
+        const rawSubver: string = BitcoinRoutes.cleanSubver(p.subver);
         const label = this.blake2bVersionLabel(rawSubver);
         if (!counts[label]) counts[label] = { count: 0, inbound: 0, outbound: 0 };
         counts[label].count++;

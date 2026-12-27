@@ -5,7 +5,7 @@ import { EChartsOption, PieSeriesOption } from '../../graphs/echarts';
 import { OceanService, OceanTemplateStats, OceanHashrateData } from '../../services/ocean.service';
 import { originalChartColors as chartColors } from '../../app.constants';
 import { download } from '../../shared/graphs.utils';
-import { isMobile } from '../../shared/common.utils';
+import { isMobile, escapeHtml } from '../../shared/common.utils';
 
 @Component({
   selector: 'app-ocean-hashrate-chart',
@@ -143,7 +143,7 @@ export class OceanHashrateChartComponent implements OnInit {
             const percentage = data.data?.percentage || data.percentage || 0;
             const value = data.data?.value || data.value || 0;
             const name = data.data?.name || data.name || 'Unknown';
-            return `<b style="color: white">${name}</b><br>
+            return `<b style="color: white">${escapeHtml(name)}</b><br>
                     Shares: ${value.toLocaleString()}<br>
                     Percentage: ${percentage.toFixed(1)}%`;
           }

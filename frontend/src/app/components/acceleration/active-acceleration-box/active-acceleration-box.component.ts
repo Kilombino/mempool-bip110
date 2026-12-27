@@ -16,6 +16,7 @@ function toRGB({r,g,b}): string {
   return `rgb(${r},${g},${b})`;
 }
 
+import { escapeHtml } from '@app/shared/common.utils';
 @Component({
   selector: 'app-active-acceleration-box',
   templateUrl: './active-acceleration-box.component.html',
@@ -88,7 +89,7 @@ export class ActiveAccelerationBox implements OnChanges {
       data.push(getDataItem(
         pool.lastEstimatedHashrate,
         color,
-        `<b style="color: white">${pool.name} (${poolShare}%)</b>`,
+        `<b style="color: white">${escapeHtml(pool.name)} (${poolShare}%)</b>`,
         true,
       ) as PieSeriesOption);
     });

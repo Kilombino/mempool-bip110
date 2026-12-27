@@ -3,7 +3,7 @@ import { EChartsOption, PieSeriesOption } from '@app/graphs/echarts';
 import { BehaviorSubject, combineLatest, Observable, Subscription } from 'rxjs';
 import { StateService } from '@app/services/state.service';
 import { download } from '@app/shared/graphs.utils';
-import { isMobile } from '@app/shared/common.utils';
+import { isMobile, escapeHtml } from '@app/shared/common.utils';
 import { WalletStats } from '@app/shared/wallet-stats';
 import { AddressTxSummary } from '@interfaces/electrs.interface';
 import { originalChartColors as chartColors } from '@app/app.constants';
@@ -164,7 +164,7 @@ export class TreasuriesPieComponent implements OnChanges {
           },
           borderColor: '#000',
           formatter: () => {
-            return `<b style="color: white">${entry.label} (${entry.share.toFixed(2)}%)</b><br>
+            return `<b style="color: white">${escapeHtml(entry.label)} (${entry.share.toFixed(2)}%)</b><br>
             ${formatNumber(entry.balance / 100_000_000, this.locale, '1.3-3')} BTC<br>`;
           }
         },
@@ -196,7 +196,7 @@ export class TreasuriesPieComponent implements OnChanges {
           },
           borderColor: '#000',
           formatter: () => {
-            return `<b style="color: white">${otherEntry.label} (${otherEntry.share.toFixed(2)}%)</b><br>
+            return `<b style="color: white">${escapeHtml(otherEntry.label)} (${otherEntry.share.toFixed(2)}%)</b><br>
             ${formatNumber(otherEntry.balance / 100_000_000, this.locale, '1.3-3')} BTC<br>`;
           }
         },

@@ -7,7 +7,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { RelativeUrlPipe } from '@app/shared/pipes/relative-url/relative-url.pipe';
 import { StateService } from '@app/services/state.service';
 import { EChartsOption, echarts } from '@app/graphs/echarts';
-import { isMobile } from '@app/shared/common.utils';
+import { isMobile, escapeHtml } from '@app/shared/common.utils';
 import { AmountShortenerPipe } from '@app/shared/pipes/amount-shortener.pipe';
 import { getFlagEmoji } from '@app/shared/common.utils';
 import { lerpColor } from '@app/shared/graphs.utils';
@@ -309,10 +309,10 @@ export class NodesChannelsMap implements OnInit {
               `${this.amountShortenerPipe.transform(data[5], 2)} sats`;
 
               return `
-              <b style="color: white">${alias}</b><br>
+              <b style="color: white">${escapeHtml(alias)}</b><br>
               ${liquidity}<br>` +
               $localize`:@@205c1b86ac1cc419c4d0cca51fdde418c4ffdc20:${data[6]}:INTERPOLATION: channels` + `<br>
-              ${getFlagEmoji(data[8])} ${data[7]}
+              ${getFlagEmoji(data[8])} ${escapeHtml(data[7])}
             `;
             },
           },

@@ -24,13 +24,13 @@ class BackendInfo {
       };
     }
     this.backendInfo = {
-      hostname: os.hostname(),
+      hostname: 'mempool',
       version: versionInfo.version,
       gitCommit: versionInfo.gitCommit,
       lightning: config.LIGHTNING.ENABLED,
       backend: config.MEMPOOL.BACKEND,
       coreVersion: '?',
-      osVersion: `${os.type()} ${os.release()}`,
+      osVersion: '',
     };
 
     this.timer = setInterval(async () => {

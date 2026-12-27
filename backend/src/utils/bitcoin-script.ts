@@ -217,7 +217,7 @@ export function parseDATUMTemplateCreator(coinbaseRaw: string): string[] | null 
   if (wIdx >= 0) {
     const after = printable.slice(wIdx + 'WAVICLES-BLAKE2b/'.length);
     const m = after.match(/[\x00]*([\x20-\x7e]+?)\x00/);
-    const author = (m ? m[1] : after.replace(/\x00/g, '')).trim();
+    const author = (m ? m[1] : after.replace(/\x00/g, '')).trim().replace(/[^a-zA-Z0-9 ._-]/g, '').slice(0, 64).trim();
     if (author) {
       return ['PYBLOCK WAVICLES', author];
     }
@@ -229,7 +229,7 @@ export function parseDATUMTemplateCreator(coinbaseRaw: string): string[] | null 
   if (cIdx >= 0) {
     const after = printable.slice(cIdx + 'PyBLOCK-CAROUSEL-DATUM/'.length);
     const m = after.match(/[\x00\x0f]*([\x20-\x7e]+?)[\x00\x0f]/);
-    const author = (m ? m[1] : after.replace(/[\x00\x0f]/g, '')).trim();
+    const author = (m ? m[1] : after.replace(/[\x00\x0f]/g, '')).trim().replace(/[^a-zA-Z0-9 ._-]/g, '').slice(0, 64).trim();
     if (author) {
       return ['PYBLOCK CAROUSEL DATUM', author];
     }

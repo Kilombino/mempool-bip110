@@ -9,7 +9,7 @@ import { Router } from '@angular/router';
 import { RelativeUrlPipe } from '@app/shared/pipes/relative-url/relative-url.pipe';
 import { StateService } from '@app/services/state.service';
 import { AmountShortenerPipe } from '@app/shared/pipes/amount-shortener.pipe';
-import { getFlagEmoji } from '@app/shared/common.utils';
+import { getFlagEmoji, escapeHtml } from '@app/shared/common.utils';
 
 @Component({
   selector: 'app-nodes-map',
@@ -209,10 +209,10 @@ export class NodesMap implements OnInit, OnChanges {
                 `${this.amountShortenerPipe.transform(data[2], 2)} sats`;
 
               return `
-                <b style="color: white">${alias}</b><br>
+                <b style="color: white">${escapeHtml(alias)}</b><br>
                 ${liquidity}<br>` +
                 $localize`:@@205c1b86ac1cc419c4d0cca51fdde418c4ffdc20:${data[5]}:INTERPOLATION: channels` + `<br>
-                ${getFlagEmoji(data[7])} ${data[6]}
+                ${getFlagEmoji(data[7])} ${escapeHtml(data[6])}
               `;
             }
           },

@@ -5,7 +5,7 @@ import { EChartsOption, PieSeriesOption } from '../../graphs/echarts';
 import { BitnodesService, KnotsNodeStats, KnotsNodeResponse } from '../../services/bitnodes.service';
 import { originalChartColors as chartColors } from '../../app.constants';
 import { download } from '../../shared/graphs.utils';
-import { isMobile } from '../../shared/common.utils';
+import { isMobile, escapeHtml } from '../../shared/common.utils';
 
 @Component({
   selector: 'app-knots-nodes-chart',
@@ -91,7 +91,7 @@ export class KnotsNodesChartComponent implements OnInit {
           formatter: () => {
             const count = country.count.toString();
             const percentage = country.percentage.toFixed(1);
-            return `<b style="color: white">${country.country} (${percentage}%)</b><br>` +
+            return `<b style="color: white">${escapeHtml(country.country)} (${percentage}%)</b><br>` +
               $localize`${count}:INTERPOLATION: nodes`;
           }
         },

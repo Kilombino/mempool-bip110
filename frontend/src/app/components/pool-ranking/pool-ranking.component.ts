@@ -11,7 +11,7 @@ import { StateService } from '@app/services/state.service';
 import { originalChartColors as chartColors, poolsColor } from '@app/app.constants';
 import { RelativeUrlPipe } from '@app/shared/pipes/relative-url/relative-url.pipe';
 import { download } from '@app/shared/graphs.utils';
-import { isMobile } from '@app/shared/common.utils';
+import { isMobile, escapeHtml } from '@app/shared/common.utils';
 
 // alto de cada línea de minero bajo el nombre de un pool DATUM en el queso
 const SUB_LINE_HEIGHT = 13;
@@ -236,11 +236,11 @@ export class PoolRankingComponent implements OnInit, OnChanges {
               // Usamos SIEMPRE el hashrate actual (lastEstimatedHashrate): el 1w/3d del fork
               // viene inflado (~300x). Ya está dividido por hashrateDivider; deshacemos y ÷1e12 → TH/s.
               const ths = g.hashrate * miningStats.miningUnits.hashrateDivider / 1e12;
-              return `<b style="color: white">${g.name} (${g.share}%)</b><br>` +
+              return `<b style="color: white">${escapeHtml(g.name)} (${g.share}%)</b><br>` +
                 ths.toFixed(2) + ' TH/s' +
                 `<br>` + $localize`${ i }:INTERPOLATION: blocks` + minersLine;
             } else {
-              return `<b style="color: white">${g.name} (${g.share}%)</b><br>` +
+              return `<b style="color: white">${escapeHtml(g.name)} (${g.share}%)</b><br>` +
                 $localize`${ i }:INTERPOLATION: blocks` + minersLine;
             }
           }
@@ -467,7 +467,7 @@ export class PoolRankingComponent implements OnInit, OnChanges {
             formatter: (p: any) => {
               const b = (p && p.data) || {};
               const blk = (b.blockCount || 0).toString();
-              return `<b style="color: white">${b.name}</b><br>${b.poolName} · ${b.poolShare}%<br>` +
+              return `<b style="color: white">${escapeHtml(b.name)}</b><br>${escapeHtml(b.poolName)} · ${b.poolShare}%<br>` +
                 $localize`${ blk }:INTERPOLATION: blocks`;
             },
           },

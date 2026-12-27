@@ -9,6 +9,7 @@ import { LightningApiService } from '@app/lightning/lightning-api.service';
 import { RelativeUrlPipe } from '@app/shared/pipes/relative-url/relative-url.pipe';
 import { StateService } from '@app/services/state.service';
 
+import { escapeHtml } from '@app/shared/common.utils';
 @Component({
   selector: 'app-node-channels',
   templateUrl: './node-channels.component.html',
@@ -113,7 +114,7 @@ export class NodeChannels implements OnChanges {
 
               return `
                 <b style="color: white; margin-left: 2px">${value.data.shortId}</b><br>
-                <span>Node: ${value.name}</span><br>
+                <span>Node: ${escapeHtml(value.name)}</span><br>
                 <span>Capacity: ${capacity}</span>
               `;
             }

@@ -280,3 +280,17 @@ export function md5(inputString): string {
     }
     return rh(a)+rh(b)+rh(c)+rh(d);
 }
+
+/**
+ * Escape text for use inside HTML strings (echarts tooltips and other formatters render
+ * their return value as HTML). Use it on any text that comes from peers, miners, coinbase
+ * tags, Lightning aliases or other third-party data.
+ */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
